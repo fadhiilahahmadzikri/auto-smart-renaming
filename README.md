@@ -63,7 +63,17 @@ Created by **Fadhiilah Ahmad Zikri**
 
 ## Download & Installation (Windows 11)
 
-Download `AutoSmartRenaming-Setup-<version>.exe` and its companion `.sha256` file from **[GitHub Releases](https://github.com/fadhiilahahmadzikri/auto-smart-renaming/releases/latest)**:
+### Quick Install via PowerShell (`irm`)
+
+Install the latest verified release automatically (downloads from GitHub Releases, verifies SHA-256, and registers per-user Explorer context menu + Send To):
+
+```powershell
+irm https://raw.githubusercontent.com/fadhiilahahmadzikri/auto-smart-renaming/main/scripts/install.ps1 | iex
+```
+
+### Manual Installer Download
+
+Prefer inspecting the binary first? Download `AutoSmartRenaming-Setup-<version>.exe` and its companion `.sha256` file from **[GitHub Releases](https://github.com/fadhiilahahmadzikri/auto-smart-renaming/releases/latest)**:
 
 ```powershell
 # Optional: verify installer integrity before running

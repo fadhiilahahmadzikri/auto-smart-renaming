@@ -86,3 +86,18 @@ def test_installer_metadata_matches_github_author_and_version() -> None:
     assert _define("AppPublisher") == "Fadhiilah Ahmad Zikri"
     manifest = _MANIFEST_PATH.read_text(encoding="utf-8")
     assert f'Version="{project_version}.0"' in manifest
+
+
+def test_powershell_irm_installer_matches_repo_and_asset_constants() -> None:
+    from autosmartrename.config.constants import (
+        GITHUB_OWNER,
+        GITHUB_REPO,
+        INSTALLER_ASSET_PREFIX,
+    )
+
+    install_ps1 = (_ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8")
+    assert f'$RepoOwner = "{GITHUB_OWNER}"' in install_ps1
+    assert f'$RepoName = "{GITHUB_REPO}"' in install_ps1
+    assert f'$InstallerPrefix = "{INSTALLER_ASSET_PREFIX}"' in install_ps1
+    assert "/TASKS=shellmenu,sendto" in install_ps1
+    assert "Get-FileHash" in install_ps1
