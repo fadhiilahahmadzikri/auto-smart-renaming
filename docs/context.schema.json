@@ -1,0 +1,103 @@
+{
+  "$defs": {
+    "KeyedContextDocument": {
+      "additionalProperties": false,
+      "description": "Keyed JSON context contract mapping filenames or stems to semantic labels.",
+      "properties": {
+        "$schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "$Schema"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "mode": {
+          "const": "keyed",
+          "title": "Mode",
+          "type": "string"
+        },
+        "entries": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Entries",
+          "type": "object"
+        }
+      },
+      "required": [
+        "version",
+        "mode",
+        "entries"
+      ],
+      "title": "KeyedContextDocument",
+      "type": "object"
+    },
+    "PositionalContextDocument": {
+      "additionalProperties": false,
+      "description": "Positional JSON context contract matching sorted files by list order.",
+      "properties": {
+        "$schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "$Schema"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "mode": {
+          "const": "positional",
+          "title": "Mode",
+          "type": "string"
+        },
+        "entries": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Entries",
+          "type": "array"
+        }
+      },
+      "required": [
+        "version",
+        "mode",
+        "entries"
+      ],
+      "title": "PositionalContextDocument",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "keyed": "#/$defs/KeyedContextDocument",
+      "positional": "#/$defs/PositionalContextDocument"
+    },
+    "propertyName": "mode"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/KeyedContextDocument"
+    },
+    {
+      "$ref": "#/$defs/PositionalContextDocument"
+    }
+  ]
+}

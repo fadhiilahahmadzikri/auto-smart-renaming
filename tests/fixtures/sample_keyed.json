@@ -1,0 +1,9 @@
+{
+  "$schema": "./context.schema.json",
+  "version": 1,
+  "mode": "keyed",
+  "entries": {
+    "IMG_0042.png": "demo project landing page",
+    "IMG_0043.png": "login flow error state"
+  }
+}

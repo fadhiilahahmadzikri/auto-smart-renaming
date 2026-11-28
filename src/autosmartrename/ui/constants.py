@@ -1,0 +1,13 @@
+"""Presentation-layer UI constants and geometry tokens."""
+
+from __future__ import annotations
+
+DEFAULT_WINDOW_WIDTH = 960
+DEFAULT_WINDOW_HEIGHT = 640
+MIN_WINDOW_WIDTH = 760
+MIN_WINDOW_HEIGHT = 500
+PREVIEW_COLUMN_COUNT = 3
+TOAST_AUTO_HIDE_MS = 8000
+DEFAULT_CONTEXT_TEMPLATE_NAME = "context.json"
+ICON_BUTTON_SIZE = 32
+DROP_ZONE_MIN_HEIGHT = 86

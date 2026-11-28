@@ -1,0 +1,38 @@
+[naming]
+separator = "_"
+case_style = "preserve"
+keep_original_stem = true
+order_by = "natural_name"
+extension_mode = "last"
+
+[naming.counter]
+enabled = false
+direction = "increment"
+start = 1
+step = 1
+width = 3
+position = "after_stem"
+allow_negative = false
+
+[naming.context]
+placement = "end"
+slug_style = "snake"
+on_missing = "warn"
+
+[safety]
+allow_overwrite = false
+on_error = "rollback"
+max_path_length = 259
+allow_long_paths = false
+undo_history = 20
+
+[performance]
+async_threshold = 2000
+preview_debounce_ms = 150
+ipc_batch_debounce_ms = 300
+progress_throttle_ms = 50
+
+[ui]
+theme = "system"
+remember_last_rules = true
+check_updates_on_startup = true

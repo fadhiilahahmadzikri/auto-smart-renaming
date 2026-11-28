@@ -1,0 +1,15 @@
+[package]
+name = "asr_shell_ext"
+version = "0.2.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "asr_shell_ext"
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "symbols"
