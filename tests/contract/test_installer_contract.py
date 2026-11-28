@@ -95,7 +95,10 @@ def test_powershell_irm_installer_matches_repo_and_asset_constants() -> None:
         INSTALLER_ASSET_PREFIX,
     )
 
-    install_ps1 = (_ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8")
+    install_bytes = (_ROOT / "scripts" / "install.ps1").read_bytes()
+    # BOM breaks Invoke-RestMethod | Invoke-Expression parsing on PowerShell.
+    assert not install_bytes.startswith(b"\xef\xbb\xbf")
+    install_ps1 = install_bytes.decode("utf-8")
     assert f'$RepoOwner = "{GITHUB_OWNER}"' in install_ps1
     assert f'$RepoName = "{GITHUB_REPO}"' in install_ps1
     assert f'$InstallerPrefix = "{INSTALLER_ASSET_PREFIX}"' in install_ps1
