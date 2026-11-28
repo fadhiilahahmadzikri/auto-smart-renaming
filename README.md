@@ -1,42 +1,80 @@
+<div align="center">
+
+<img src="docs/assets/app-icon.png" alt="Auto Smart Renaming application icon" width="88" height="88" />
+
 # Auto Smart Renaming
 
-**Deterministic batch file renaming for Windows Explorer with live dry-run preview, atomic rollback/undo, and JSON semantic context mapping.**
+**Fast, preview-first batch file renamer for Windows 11 with native Explorer context menu integration, atomic undo, JSON semantic mapping, and verified auto-updates.**
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](pyproject.toml)
-[![Platform: Windows 11](https://img.shields.io/badge/Platform-Windows%2011-0078D4.svg)](installer/installer.iss)
+[![Release](https://img.shields.io/github/v/release/fadhiilahahmadzikri/auto-smart-renaming?color=155EEF&label=Release)](https://github.com/fadhiilahahmadzikri/auto-smart-renaming/releases/latest)
+[![Build & Smoke CI](https://github.com/fadhiilahahmadzikri/auto-smart-renaming/actions/workflows/release.yml/badge.svg)](https://github.com/fadhiilahahmadzikri/auto-smart-renaming/actions/workflows/release.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Platform: Windows 11](https://img.shields.io/badge/Platform-Windows%2011%20x64-0078D4.svg)](installer/installer.iss)
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB.svg)](pyproject.toml)
+[![Rust COM](https://img.shields.io/badge/Rust-COM%20Shell%20DLL-DEA584.svg)](native/asr_shell_ext/Cargo.toml)
 
-Created by **Fadhiilah Ahmad Zikri**.
+Created by **Fadhiilah Ahmad Zikri**
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/preview-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/preview-light.png" />
+  <img src="docs/assets/preview-dark.png" alt="Auto Smart Renaming main dry-run preview window in Windows 11" width="820" />
+</picture>
+
+</div>
 
 ---
 
-## Features
+## Overview
 
-- **Native Windows 11 Integration:**
-  - Classic Explorer context menu and modern Windows 11 right-click entry (`asr_shell_ext.dll` IExplorerCommand COM handler via Sparse MSIX package)
-  - **Send To** multi-file shortcut forwarding (`SendTo\Auto Smart Renaming.lnk`)
-  - Windows **Share** sheet ShareTarget activation
-  - Multi-selection batch coalescing over Windows named pipes so dozens of selected files open together in one single window
-- **Preview-First Safety:**
-  - Live three-column dry-run table (`Original`, `New name`, `State`) before touching a single file
-  - Deterministic Windows filename sanitization, cycle/temp-step collision planning, and atomic transaction journaling with `Ctrl+Z` / one-click Undo
-- **Flexible Renaming & Progressive UI:**
-  - Prefix, suffix, case conversion, extension mode (`Last` / `All`), optional original stem removal, and clean numeric stepper (`Start`, `Step`, `Width`) with increment/decrement counters
-  - Optional progressive JSON context drop zone supporting positional arrays and per-filename keyed maps, plus instant template generation opening in your editor (`code`, `zed`, Notepad)
-  - Separate **Advanced Options & Presets** window with persistent TOML presets and light/dark/system theme tokens
-- **Automatic Release Updates:**
-  - Non-blocking background check against GitHub Releases (silent when offline), optional startup check toggle, SHA-256 installer verification, and one-click upgrade launch
+**Auto Smart Renaming** is a lightweight desktop utility for Windows 11 engineered for safe, deterministic bulk file renaming. Select one or dozens of files directly from Windows Explorer, inspect every new filename in a live three-column dry-run table before modifying a single byte on disk, and roll back any completed batch in one click (`Ctrl+Z`).
 
-## Installation (Windows)
+## Key Capabilities
 
-Download the latest signed/verified setup executable (`AutoSmartRenaming-Setup-<version>.exe`) and its `.sha256` checksum from [GitHub Releases](https://github.com/fadhiilahahmadzikri/auto-smart-renaming/releases):
+### Windows 11 Explorer, Send To & Share Integration
+- **Modern Top-Level Context Menu & Classic Menu:** Native x64 Rust COM handler (`asr_shell_ext.dll` implementing `IExplorerCommand` + `IShellExtInit`) packaged with Sparse MSIX metadata and custom crisp icon resources (`resources.pri`).
+- **Send To & Share Target:** Pre-configured `SendTo\Auto Smart Renaming.lnk` forwarding and native WinRT Windows **Share** sheet integration.
+- **Named-Pipe Multi-Selection Coalescing:** Selecting multiple files in Explorer launches one single preview window containing the entire batch rather than spawning duplicate processes.
+
+### Preview-First Safety & Deterministic Conflict Resolution
+- **Live 3-Column Dry-Run Table:** Displays `Original`, `New name`, and validation `State` (`OK`, `Unchanged`, `Conflict`, `Invalid`, `Missing context`) cleanly prior to execution.
+- **Collision-Free Execution DAG:** Detects self-swaps, filename cycles, Windows reserved names (`CON`, `NUL`, `PRN`), illegal characters, and max-path rules cleanly via multi-step temporary renames.
+- **Atomic Journal Undo:** Every batch writes an execution journal allowing deterministic one-click or `Ctrl+Z` restoration.
+
+### Progressive Controls & JSON Semantic Mapping
+- **Clean Rule Bar:** Configure prefix, suffix, increment/decrement counters with vector `-` / `+` numeric steppers (`Start`, `Step`, `Width`), and conditional `Counter position` (`After stem` / `Before stem`) that automatically hides when `Keep original stem` is unchecked.
+- **JSON Context Drop Zone (Optional):** Drop a positional JSON array or per-filename keyed map (`docs/context.schema.json`), or click **Generate template** to scaffold a keyed JSON file and open it directly in VS Code, Zed, or Notepad.
+- **Separate Options & Auto-Updater Window:** Manage sort order, separator, case style, extension handling (`Last` / `All`), TOML presets, and GitHub release checks without cluttering the primary workspace.
+
+<details>
+<summary>Preview: Advanced Options, Presets & Auto-Updater Window</summary>
+
+<br />
+
+<div align="center">
+  <img src="docs/assets/options-dialog.png" alt="Auto Smart Renaming Advanced Options, Presets, and Updates dialog" width="440" />
+</div>
+
+</details>
+
+---
+
+## Download & Installation (Windows 11)
+
+Download `AutoSmartRenaming-Setup-<version>.exe` and its companion `.sha256` file from **[GitHub Releases](https://github.com/fadhiilahahmadzikri/auto-smart-renaming/releases/latest)**:
 
 ```powershell
-# Verify SHA-256 before running
+# Optional: verify installer integrity before running
 Get-FileHash .\AutoSmartRenaming-Setup-0.2.0.exe -Algorithm SHA256
 ```
 
-Per-user installation (`%LOCALAPPDATA%\Programs\Auto Smart Renaming`) requires zero administrator elevation and automatically registers Explorer context menu, Send To, and Windows Share integration.
+- Installs per-user under `%LOCALAPPDATA%\Programs\Auto Smart Renaming` (no administrator elevation required).
+- Registers Windows Explorer context menu, Send To shortcut, and Windows Share integration automatically.
+- Built-in non-blocking GitHub Releases updater checks cleanly on startup (silent when offline) and verifies SHA-256 digests prior to launching upgrades.
+
+---
 
 ## Development & Build
 
@@ -45,7 +83,7 @@ Per-user installation (`%LOCALAPPDATA%\Programs\Auto Smart Renaming`) requires z
 - Windows 11 x64
 - Python 3.12+ and [uv](https://docs.astral.sh/uv/)
 - Rust toolchain (`cargo`) for `native/asr_shell_ext`
-- [Inno Setup 6](https://jrsoftware.org/isinfo.php) for producing `AutoSmartRenaming-Setup-*.exe`
+- [Inno Setup 6](https://jrsoftware.org/isinfo.php) for packaging `AutoSmartRenaming-Setup-*.exe`
 
 ### Setup & Verification
 
@@ -58,34 +96,40 @@ uv run lint-imports
 uv run pytest -q --benchmark-disable
 ```
 
-### Build & Local Reinstall
+### Build, Smoke Test & Local Reinstall
 
 ```powershell
-# Compile Rust COM shell DLL, run checks, freeze with PyInstaller, and build Inno Setup installer
+# Compile Rust COM shell DLL, run static checks & tests, freeze via PyInstaller, and build Setup.exe
 .\scripts\build.ps1
 
-# Verify install/uninstall lifecycle cleanly
+# Verify silent install, COM + SendTo registration, --self-test, and clean uninstall
 .\scripts\smoke_install.ps1
 
-# Upgrade or cleanly reinstall locally from the built installer
+# Cleanly replace/upgrade local installation with Modern Shell Sparse MSIX registration
 .\scripts\reinstall.ps1
 
 # Remove all Auto Smart Renaming files, registry entries, Sparse MSIX package, and local state
 .\scripts\clean_asr.ps1
 ```
 
+---
+
 ## Architecture
 
-Follows strict **Feature-First Clean Architecture** verified by `importlinter` contracts (`pyproject.toml`):
+Strictly structured under **Feature-First Clean Architecture**, continuously verified by `importlinter` contracts in [pyproject.toml](pyproject.toml):
 
-- `src/autosmartrename/core/` — Pure deterministic domain models, sanitization, conflict planning, execution DAG, ports, and SemVer update checks (zero I/O or UI imports)
-- `src/autosmartrename/services/` — Application use cases (`RenameService`, `UndoService`, `ContextService`, `UpdateService`)
-- `src/autosmartrename/adapters/` — OS filesystem, TOML settings, JSON journal, named-pipe IPC, Windows shell/editor/URL adapters, and HTTPS GitHub updater
-- `src/autosmartrename/ui/` — PyQt6 preview window, presenter, theme tokens, vector icons, and modular widgets
-- `native/asr_shell_ext/` — Native Rust x64 COM `IExplorerCommand` + `IShellExtInit` shell extension DLL
+- [`src/autosmartrename/core/`](src/autosmartrename/core) — Pure domain models, sanitization, collision graph planning, execution step planner, boundary protocols (`ports.py`), and SemVer update checks (zero I/O or UI imports).
+- [`src/autosmartrename/services/`](src/autosmartrename/services) — Application use cases (`RenameService`, `UndoService`, `ContextService`, `UpdateService`).
+- [`src/autosmartrename/adapters/`](src/autosmartrename/adapters) — Filesystem I/O, layered TOML settings, JSON-lines undo journal, named-pipe IPC, Windows COM shell registry/editor/URL adapters, and HTTPS GitHub release client.
+- [`src/autosmartrename/ui/`](src/autosmartrename/ui) — PyQt6 preview window, presenter, off-thread workers, theme tokens, vector icons, and reusable widgets.
+- [`native/asr_shell_ext/`](native/asr_shell_ext) — Native Rust x64 COM `IExplorerCommand` + `IShellExtInit` Windows Explorer extension DLL.
 
-Architecture blueprints and JSON schemas live in [`docs/`](docs/).
+Additional specifications and JSON schemas reside in [`docs/`](docs).
+
+---
 
 ## License
 
-Licensed under the [GNU General Public License v3.0 or later](LICENSE).
+This project's source code is licensed under the **[MIT License](LICENSE)** — Copyright (c) 2026 **Fadhiilah Ahmad Zikri**.
+
+*Note: Compiled Windows binary distributions bundle third-party runtime dependencies including PyQt6 and native Windows/Rust crates under their respective upstream licenses.*
