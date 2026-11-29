@@ -1,6 +1,6 @@
 ﻿; installer/installer.iss
 ; Compile with:
-;   ISCC.exe /DAppVersion=0.2.0 /DAppVersion4=0.2.0.0 /DBuildDir=..\dist\asr installer\installer.iss
+;   ISCC.exe /DAppVersion=0.3.0 /DAppVersion4=0.3.0.0 /DBuildDir=..\dist\asr installer\installer.iss
 ; Optional signing: add /DSign and /Sasrsign="<signtool command with $f>"
 
 #ifndef AppVersion

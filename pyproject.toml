@@ -1,6 +1,6 @@
 [project]
 name = "auto-smart-renaming"
-version = "0.2.0"
+version = "0.3.0"
 description = "Deterministic, preview-first bulk file renamer for Windows with JSON-driven semantic context."
 readme = "README.md"
 license = "MIT"

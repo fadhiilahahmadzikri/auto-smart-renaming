@@ -1,10 +1,11 @@
-"""Virtualized QAbstractTableModel backing the dry-run preview table."""
+"""Editable QAbstractTableModel backing the dry-run preview table."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QAbstractTableModel, QModelIndex, QObject, Qt
+from PyQt6.QtCore import QAbstractTableModel, QModelIndex, QObject, Qt, pyqtSignal
+from PyQt6.QtGui import QFont
 
 from autosmartrename.ui.constants import PREVIEW_COLUMN_COUNT
 from autosmartrename.ui.strings import UiStrings
@@ -15,13 +16,17 @@ if TYPE_CHECKING:
 
     from autosmartrename.core.models import RenamePlan, RenamePlanItem
 
-_COL_ORIGINAL = 0
-_COL_NEW_NAME = 1
-_COL_STATE = 2
+COL_ORIGINAL = 0
+COL_NEW_NAME = 1
+COL_STATE = 2
+MANUAL_OVERRIDE_ROLE = int(Qt.ItemDataRole.UserRole) + 1
+ROW_STATUS_ROLE = int(Qt.ItemDataRole.UserRole) + 2
 
 
 class PreviewTableModel(QAbstractTableModel):
-    """Read-only table model displaying Original -> New name -> State rows."""
+    """Table model displaying Original -> editable New name -> State rows."""
+
+    manual_override_requested = pyqtSignal(object, str, arguments=())
 
     def __init__(
         self,
@@ -37,8 +42,8 @@ class PreviewTableModel(QAbstractTableModel):
         """Update color tokens and refresh visible foreground colors."""
         self._tokens = tokens
         if self._items:
-            top_left = self.index(0, _COL_STATE)
-            bottom_right = self.index(len(self._items) - 1, _COL_STATE)
+            top_left = self.index(0, COL_NEW_NAME)
+            bottom_right = self.index(len(self._items) - 1, COL_STATE)
             self.dataChanged.emit(top_left, bottom_right, [Qt.ItemDataRole.ForegroundRole])
 
     def set_plan(self, rename_plan: RenamePlan) -> None:
@@ -57,6 +62,12 @@ class PreviewTableModel(QAbstractTableModel):
         """Return current planned items."""
         return self._items
 
+    def item_at(self, row: int) -> RenamePlanItem | None:
+        """Return planned item at row, or None when out of range."""
+        if 0 <= row < len(self._items):
+            return self._items[row]
+        return None
+
     def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:  # noqa: B008
         if parent.isValid():
             return 0
@@ -67,6 +78,14 @@ class PreviewTableModel(QAbstractTableModel):
             return 0
         return PREVIEW_COLUMN_COUNT
 
+    def flags(self, index: QModelIndex) -> Qt.ItemFlag:
+        base = super().flags(index)
+        if not index.isValid() or not (0 <= index.row() < len(self._items)):
+            return base
+        if index.column() == COL_NEW_NAME:
+            return base | Qt.ItemFlag.ItemIsEditable
+        return base
+
     def headerData(
         self,
         section: int,
@@ -76,46 +95,76 @@ class PreviewTableModel(QAbstractTableModel):
         if orientation != Qt.Orientation.Horizontal or role != Qt.ItemDataRole.DisplayRole:
             return None
         headers = {
-            _COL_ORIGINAL: UiStrings.col_original(),
-            _COL_NEW_NAME: UiStrings.col_new_name(),
-            _COL_STATE: UiStrings.col_state(),
+            COL_ORIGINAL: UiStrings.col_original(),
+            COL_NEW_NAME: UiStrings.col_new_name(),
+            COL_STATE: UiStrings.col_state(),
         }
         return headers.get(section)
 
     def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole) -> object:
         if not index.isValid():
             return None
-        row = index.row()
-        if row < 0 or row >= len(self._items):
+        item = self.item_at(index.row())
+        if item is None:
             return None
+        return self._value_for_role(item, index.column(), role)
 
-        item = self._items[row]
-        col = index.column()
-
+    def _value_for_role(self, item: RenamePlanItem, col: int, role: int) -> object:
         if role == Qt.ItemDataRole.DisplayRole:
             return self._display_value(item, col)
+        if role == Qt.ItemDataRole.EditRole and col == COL_NEW_NAME:
+            return item.target.name if item.target is not None else item.source.name
         if role == Qt.ItemDataRole.ToolTipRole:
             return self._tooltip_value(item, col)
-        if role == Qt.ItemDataRole.ForegroundRole and col == _COL_STATE:
+        if role == Qt.ItemDataRole.ForegroundRole and col == COL_STATE:
             return status_foreground_color(item.status, self._tokens)
-        return None
+        if role == Qt.ItemDataRole.FontRole and col == COL_NEW_NAME and item.is_manual:
+            font = QFont()
+            font.setItalic(True)
+            return font
+        role_map: dict[int, object] = {
+            MANUAL_OVERRIDE_ROLE: item.is_manual,
+            ROW_STATUS_ROLE: item.status,
+        }
+        return role_map.get(role)
+
+    def setData(
+        self,
+        index: QModelIndex,
+        value: object,
+        role: int = Qt.ItemDataRole.EditRole,
+    ) -> bool:
+        if role != Qt.ItemDataRole.EditRole or not index.isValid():
+            return False
+        if index.column() != COL_NEW_NAME:
+            return False
+        item = self.item_at(index.row())
+        if item is None:
+            return False
+        self.manual_override_requested.emit(item.source, str(value))
+        return True
 
     @staticmethod
     def _display_value(item: RenamePlanItem, col: int) -> str:
-        if col == _COL_ORIGINAL:
+        if col == COL_ORIGINAL:
             return item.source.name
-        if col == _COL_NEW_NAME:
+        if col == COL_NEW_NAME:
             return item.target.name if item.target is not None else "-"
-        if col == _COL_STATE:
+        if col == COL_STATE:
             return UiStrings.plan_status_label(item.status)
         return ""
 
     @staticmethod
     def _tooltip_value(item: RenamePlanItem, col: int) -> str:
-        if col == _COL_ORIGINAL:
+        if col == COL_ORIGINAL:
             return str(item.source)
-        if col == _COL_NEW_NAME:
-            return str(item.target) if item.target is not None else ""
+        if col == COL_NEW_NAME:
+            hint = (
+                UiStrings.manual_edit_tooltip()
+                if item.is_manual
+                else UiStrings.editable_cell_tooltip()
+            )
+            return f"{item.target}\n{hint}" if item.target is not None else hint
         if item.issues:
             return "\n".join(UiStrings.format_issue(issue) for issue in item.issues)
         return UiStrings.plan_status_label(item.status)

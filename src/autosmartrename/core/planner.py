@@ -25,7 +25,12 @@ from autosmartrename.core.models import (
     RenamePlanItem,
     exact_same_path,
 )
-from autosmartrename.core.sanitize import slugify_context, split_filename, validate_target_path
+from autosmartrename.core.sanitize import (
+    slugify_context,
+    split_filename,
+    validate_filename_in_directory,
+    validate_target_path,
+)
 from autosmartrename.core.segments import format_counter_segment
 from autosmartrename.core.sorting import normalize_file_entries, sort_file_entries
 
@@ -143,7 +148,36 @@ def _handle_missing_context(
     return None
 
 
+def _plan_manual_item(entry: FileEntry, raw_name: str, env: _PlannerEnv) -> RenamePlanItem:
+    composed_stem, _ = split_filename(raw_name, env.options.extension_mode)
+    candidate, validation_issues = validate_filename_in_directory(
+        entry.path.parent,
+        raw_name,
+        composed_stem,
+        env.rules,
+    )
+    if candidate is None or validation_issues:
+        return RenamePlanItem(
+            source=entry.path,
+            target=None,
+            status=PlanStatus.INVALID,
+            issues=validation_issues,
+            is_manual=True,
+        )
+    status = PlanStatus.UNCHANGED if exact_same_path(candidate, entry.path) else PlanStatus.OK
+    return RenamePlanItem(
+        source=entry.path,
+        target=candidate,
+        status=status,
+        issues=(),
+        is_manual=True,
+    )
+
+
 def _plan_single_item(index: int, entry: FileEntry, env: _PlannerEnv) -> RenamePlanItem:
+    if entry.manual_name is not None:
+        return _plan_manual_item(entry, entry.manual_name, env)
+
     counter_seg, counter_issue = format_counter_segment(index, env.options.counter)
     slug_context, missing_context, context_issue = _resolve_context_for_row(index, entry, env)
     if context_issue is not None:

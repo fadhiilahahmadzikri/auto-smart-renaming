@@ -9,15 +9,12 @@ from typing import TYPE_CHECKING
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
-    QAbstractItemView,
     QFileDialog,
     QHBoxLayout,
-    QHeaderView,
     QLabel,
     QMainWindow,
     QProgressBar,
     QPushButton,
-    QTableView,
     QVBoxLayout,
     QWidget,
 )
@@ -42,23 +39,20 @@ from autosmartrename.ui.constants import (
     MIN_WINDOW_WIDTH,
 )
 from autosmartrename.ui.icons import build_ui_icon, load_window_icon
-from autosmartrename.ui.preview_model import PreviewTableModel
 from autosmartrename.ui.strings import UiStrings
 from autosmartrename.ui.theme import build_stylesheet, resolve_tokens
 from autosmartrename.ui.widgets.advanced_options_dialog import AdvancedOptionsDialog
 from autosmartrename.ui.widgets.context_drop import ContextDropWidget
+from autosmartrename.ui.widgets.preview_section import PreviewSection
 from autosmartrename.ui.widgets.rules_panel import RulesPanel
 from autosmartrename.ui.widgets.toast import ToastBanner
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from PyQt6.QtGui import QDragEnterEvent, QDropEvent
+    from PyQt6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent
 
     from autosmartrename.ui.presenter import RenamePresenter
-
-_COL_STATE = 2
-_STATE_COLUMN_WIDTH = 140
 
 
 class MainWindow(QMainWindow):
@@ -106,7 +100,10 @@ class MainWindow(QMainWindow):
         self._context_panel = ContextDropWidget(presenter.current_options.context, central)
         layout.addWidget(self._context_panel)
 
-        self._build_preview(layout)
+        self._preview_section = PreviewSection(tokens=self._tokens, parent=central)
+        self._preview_model = self._preview_section.model
+        self._preview_table = self._preview_section.table
+        layout.addWidget(self._preview_section, 1)
 
         self._progress_bar = QProgressBar(central)
         self._progress_bar.setVisible(False)
@@ -155,39 +152,6 @@ class MainWindow(QMainWindow):
         header.addWidget(self._options_btn)
         layout.addLayout(header)
 
-    def _build_preview(self, layout: QVBoxLayout) -> None:
-        heading_row = QHBoxLayout()
-        heading_row.setSpacing(8)
-        heading = QLabel(UiStrings.preview_heading(), self)
-        heading.setProperty("sectionTitle", True)
-        heading_row.addWidget(heading)
-
-        self._plan_warning_label = QLabel(self)
-        self._plan_warning_label.setProperty("warningText", True)
-        self._plan_warning_label.setVisible(False)
-        heading_row.addWidget(self._plan_warning_label, 1)
-        layout.addLayout(heading_row)
-
-        self._preview_model = PreviewTableModel(tokens=self._tokens, parent=self)
-        self._preview_table = QTableView(self)
-        self._preview_table.setModel(self._preview_model)
-        self._preview_table.setAlternatingRowColors(True)
-        self._preview_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self._preview_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self._preview_table.setWordWrap(False)
-        v_header = self._preview_table.verticalHeader()
-        if v_header is not None:
-            v_header.setVisible(False)
-
-        header = self._preview_table.horizontalHeader()
-        if header is not None:
-            header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-            header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-            header.setSectionResizeMode(_COL_STATE, QHeaderView.ResizeMode.Fixed)
-        self._preview_table.setColumnWidth(_COL_STATE, _STATE_COLUMN_WIDTH)
-
-        layout.addWidget(self._preview_table, 1)
-
     def _build_footer(self, layout: QVBoxLayout) -> None:
         footer = QHBoxLayout()
         footer.setSpacing(8)
@@ -212,6 +176,7 @@ class MainWindow(QMainWindow):
 
     def _setup_shortcuts_and_tab_order(self) -> None:
         QShortcut(QKeySequence.StandardKey.Undo, self, self._on_undo_shortcut)
+        QShortcut(QKeySequence(Qt.Key.Key_F5), self, self._presenter.sync_context)
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self, self.close)
         QShortcut(QKeySequence("Ctrl+Return"), self, self._on_apply_shortcut)
         QShortcut(QKeySequence("Ctrl+Enter"), self, self._on_apply_shortcut)
@@ -250,12 +215,21 @@ class MainWindow(QMainWindow):
         self._context_panel.context_file_dropped.connect(self._presenter.load_context_file)
         self._context_panel.browse_requested.connect(self._on_browse_context_clicked)
         self._context_panel.generate_template_requested.connect(self._on_generate_template_clicked)
+        self._context_panel.open_context_requested.connect(self._presenter.open_tracked_context)
+        self._context_panel.sync_requested.connect(self._presenter.sync_context)
         self._context_panel.clear_requested.connect(self._presenter.clear_context)
         self._context_panel.context_options_changed.connect(self._on_context_options_changed)
+
+        self._preview_section.manual_override_requested.connect(self._presenter.set_manual_override)
+        self._preview_section.reset_manual_edits_requested.connect(
+            self._presenter.clear_all_manual_overrides
+        )
 
         self._presenter.files_changed.connect(self._on_files_changed)
         self._presenter.plan_ready.connect(self._on_plan_ready)
         self._presenter.context_updated.connect(self._on_context_updated)
+        self._presenter.context_sync_state_changed.connect(self._context_panel.set_sync_target)
+        self._presenter.manual_edits_changed.connect(self._preview_section.set_manual_edits_count)
         self._presenter.context_error.connect(self._context_panel.show_inline_error)
         self._presenter.presets_changed.connect(self._on_presets_changed)
         self._presenter.undo_availability_changed.connect(self._on_undo_availability_changed)
@@ -273,7 +247,7 @@ class MainWindow(QMainWindow):
     def _apply_theme(self) -> None:
         self._tokens = resolve_tokens(self._theme_mode)
         self.setStyleSheet(build_stylesheet(self._tokens))
-        self._preview_model.set_tokens(self._tokens)
+        self._preview_section.apply_tokens(self._tokens)
         icon_specs = (
             (self._github_btn, "github", self._tokens.text_primary, 16),
             (self._add_files_btn, "file_add", self._tokens.text_primary, 17),
@@ -327,6 +301,11 @@ class MainWindow(QMainWindow):
             event.acceptProposedAction()
             self._presenter.add_files(local_paths)
 
+    def closeEvent(self, a0: QCloseEvent | None) -> None:
+        """Stop background file watchers cleanly when window closes."""
+        self._presenter.shutdown()
+        super().closeEvent(a0)
+
     def _open_advanced_options(self) -> None:
         self._advanced_dialog.show()
         self._advanced_dialog.raise_()
@@ -366,18 +345,10 @@ class MainWindow(QMainWindow):
         self._clear_files_btn.setVisible(count > 0)
 
     def _on_plan_ready(self, rename_plan: RenamePlan) -> None:
-        self._preview_model.set_plan(rename_plan)
+        self._preview_section.set_plan(rename_plan)
         actionable_count = len(rename_plan.actionable_items)
         self._rename_btn.setText(UiStrings.rename_button(actionable_count))
         self._rename_btn.setEnabled(rename_plan.is_applicable)
-
-        if rename_plan.warnings:
-            warning_text = " | ".join(UiStrings.format_warning(w) for w in rename_plan.warnings)
-            self._plan_warning_label.setText(warning_text)
-            self._plan_warning_label.setVisible(True)
-        else:
-            self._plan_warning_label.clear()
-            self._plan_warning_label.setVisible(False)
 
     def _on_context_updated(self, _data: ContextData | None, summary: str) -> None:
         self._context_panel.set_loaded_summary(summary)

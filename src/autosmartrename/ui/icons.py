@@ -138,6 +138,20 @@ def _draw_minus(p: QPainter) -> None:
     p.drawLine(QPointF(5.5, 12.0), QPointF(18.5, 12.0))
 
 
+def _draw_pencil(p: QPainter) -> None:
+    pen_path = QPainterPath()
+    pen_path.moveTo(4.5, 19.5)
+    pen_path.lineTo(5.6, 15.1)
+    pen_path.lineTo(16.6, 4.1)
+    pen_path.quadTo(17.8, 2.9, 19.0, 4.1)
+    pen_path.lineTo(19.9, 5.0)
+    pen_path.quadTo(21.1, 6.2, 19.9, 7.4)
+    pen_path.lineTo(8.9, 18.4)
+    pen_path.closeSubpath()
+    p.drawPath(pen_path)
+    p.drawLine(QPointF(14.5, 6.2), QPointF(17.8, 9.5))
+
+
 def _draw_refresh(p: QPainter) -> None:
     p.drawArc(QRectF(4.5, 4.5, 15.0, 15.0), 35 * 16, 285 * 16)
     head = QPainterPath()
@@ -197,6 +211,7 @@ _GLYPH_DRAWERS = {
     "minus": _draw_minus,
     "refresh": _draw_refresh,
     "github": _draw_github,
+    "pencil": _draw_pencil,
 }
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -26,7 +27,7 @@ from autosmartrename.services._step_executor import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Mapping, Sequence
     from pathlib import Path
 
     from autosmartrename.core.ports import FileSystemPort, JournalPort
@@ -64,9 +65,24 @@ class RenameService:
         files: Sequence[Path],
         options: RenameOptions,
         context: ContextData | None,
+        *,
+        manual_overrides: Mapping[Path, str] | None = None,
     ) -> RenamePlan:
         """Inspect filesystem once per parent directory and compute a deterministic plan."""
         entries = self._fs.read_file_entries(files)
+        if manual_overrides:
+            override_by_key = {
+                (path.parent, path.name.casefold()): name for path, name in manual_overrides.items()
+            }
+            entries = tuple(
+                dataclasses.replace(
+                    entry,
+                    manual_name=override_by_key.get(
+                        (entry.path.parent, entry.path.name.casefold())
+                    ),
+                )
+                for entry in entries
+            )
         existing_by_dir = {
             directory: self._fs.list_directory_casefolded(directory)
             for directory in {entry.path.parent for entry in entries}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QObject, QRunnable, pyqtSignal
@@ -11,7 +12,10 @@ from autosmartrename.errors import AsrError
 from autosmartrename.ui.strings import UiStrings
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
     from pathlib import Path
+
+    from PyQt6.QtCore import QThreadPool, pyqtBoundSignal
 
     from autosmartrename.core.models import (
         ContextData,
@@ -28,32 +32,39 @@ class _PlanWorkerSignals(QObject):
     failed = pyqtSignal(int, str, arguments=())
 
 
+@dataclass(frozen=True, slots=True)
+class PlanRequest:
+    """Snapshot of inputs submitted to a background PlanWorker."""
+
+    generation: int
+    files: tuple[Path, ...]
+    options: RenameOptions
+    context: ContextData | None
+    manual_overrides: Mapping[Path, str] | None = None
+
+
 class PlanWorker(QRunnable):
     """Compute dry-run rename plans off the UI thread."""
 
-    def __init__(
-        self,
-        generation: int,
-        files: tuple[Path, ...],
-        options: RenameOptions,
-        context: ContextData | None,
-        rename_service: RenameService,
-    ) -> None:
+    def __init__(self, request: PlanRequest, rename_service: RenameService) -> None:
         super().__init__()
-        self._generation = generation
-        self._files = files
-        self._options = options
-        self._context = context
+        self._request = request
         self._service = rename_service
+        self._overrides = dict(request.manual_overrides) if request.manual_overrides else None
         self.signals = _PlanWorkerSignals()
 
     def run(self) -> None:
         try:
-            computed = self._service.build_plan(self._files, self._options, self._context)
+            computed = self._service.build_plan(
+                self._request.files,
+                self._request.options,
+                self._request.context,
+                manual_overrides=self._overrides,
+            )
         except AsrError as exc:
-            self.signals.failed.emit(self._generation, UiStrings.format_error(exc))
+            self.signals.failed.emit(self._request.generation, UiStrings.format_error(exc))
             return
-        self.signals.finished.emit(self._generation, computed)
+        self.signals.finished.emit(self._request.generation, computed)
 
 
 class _ApplyWorkerSignals(QObject):
@@ -144,3 +155,33 @@ class UpdateInstallWorker(QRunnable):
             self.signals.failed.emit(UiStrings.format_error(exc))
             return
         self.signals.launched.emit(self._release.version)
+
+
+def start_tracked_worker(
+    pool: QThreadPool | None,
+    active_workers: set[QRunnable],
+    worker: QRunnable,
+    on_success: tuple[pyqtBoundSignal, Callable[..., None]],
+    on_error: tuple[pyqtBoundSignal, Callable[..., None]] | None = None,
+) -> None:
+    """Register QRunnable lifecycle callbacks and submit worker once to the Qt thread pool."""
+    active_workers.add(worker)
+    success_sig, success_fn = on_success
+
+    def _handle_success(*args: object) -> None:
+        active_workers.discard(worker)
+        success_fn(*args)
+
+    success_sig.connect(_handle_success)
+
+    if on_error is not None:
+        error_sig, error_fn = on_error
+
+        def _handle_error(*args: object) -> None:
+            active_workers.discard(worker)
+            error_fn(*args)
+
+        error_sig.connect(_handle_error)
+
+    if pool is not None:
+        pool.start(worker)

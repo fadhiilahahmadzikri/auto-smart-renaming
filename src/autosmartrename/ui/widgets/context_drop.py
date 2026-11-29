@@ -106,6 +106,8 @@ class ContextDropWidget(QWidget):
     context_file_dropped = pyqtSignal(Path, arguments=())
     browse_requested = pyqtSignal(arguments=())
     generate_template_requested = pyqtSignal(arguments=())
+    sync_requested = pyqtSignal(arguments=())
+    open_context_requested = pyqtSignal(arguments=())
     clear_requested = pyqtSignal(arguments=())
     context_options_changed = pyqtSignal(object, arguments=())
 
@@ -209,6 +211,18 @@ class ContextDropWidget(QWidget):
         self._template_btn.setIconSize(QSize(15, 15))
         self._template_btn.setCursor(Qt.CursorShape.PointingHandCursor)
 
+        self._open_json_btn = QPushButton(UiStrings.open_json_button(), card)
+        self._open_json_btn.setIconSize(QSize(15, 15))
+        self._open_json_btn.setToolTip(UiStrings.open_json_tooltip())
+        self._open_json_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._open_json_btn.setVisible(False)
+
+        self._sync_btn = QPushButton(UiStrings.sync_context_button(), card)
+        self._sync_btn.setIconSize(QSize(15, 15))
+        self._sync_btn.setToolTip(UiStrings.sync_context_tooltip())
+        self._sync_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._sync_btn.setVisible(False)
+
         self._clear_btn = QPushButton(UiStrings.clear_context_button(), card)
         self._clear_btn.setProperty("dangerBtn", True)
         self._clear_btn.setIconSize(QSize(15, 15))
@@ -217,6 +231,8 @@ class ContextDropWidget(QWidget):
 
         btn_row.addWidget(self._browse_btn)
         btn_row.addWidget(self._template_btn)
+        btn_row.addWidget(self._open_json_btn)
+        btn_row.addWidget(self._sync_btn)
         btn_row.addWidget(self._clear_btn)
         btn_row.addStretch(1)
         layout.addLayout(btn_row)
@@ -261,6 +277,8 @@ class ContextDropWidget(QWidget):
         self._drop_frame.file_dropped.connect(self.context_file_dropped)
         self._browse_btn.clicked.connect(self.browse_requested)
         self._template_btn.clicked.connect(self.generate_template_requested)
+        self._open_json_btn.clicked.connect(self.open_context_requested)
+        self._sync_btn.clicked.connect(self.sync_requested)
         self._clear_btn.clicked.connect(self.clear_requested)
         self._placement_group.idToggled.connect(self._on_radio_toggled)
         self._style_combo.currentIndexChanged.connect(self._emit_options)
@@ -277,6 +295,8 @@ class ContextDropWidget(QWidget):
         self._close_prompt_btn.setIcon(build_ui_icon("close", tokens.text_muted, size=13))
         self._browse_btn.setIcon(build_ui_icon("folder", tokens.text_primary, size=15))
         self._template_btn.setIcon(build_ui_icon("template", tokens.text_primary, size=15))
+        self._open_json_btn.setIcon(build_ui_icon("pencil", tokens.text_primary, size=15))
+        self._sync_btn.setIcon(build_ui_icon("refresh", tokens.text_primary, size=15))
         self._clear_btn.setIcon(build_ui_icon("trash", tokens.status_invalid, size=15))
 
     def set_context_options(self, options: ContextOptions) -> None:
@@ -324,11 +344,25 @@ class ContextDropWidget(QWidget):
             self.set_expanded(True)
         else:
             self._drop_hint_label.setText(UiStrings.context_drop_hint())
+            self._drop_subhint_label.setText(UiStrings.context_drop_subhint())
             self._drop_subhint_label.setVisible(True)
+            self._open_json_btn.setVisible(False)
+            self._sync_btn.setVisible(False)
             self._clear_btn.setVisible(False)
             self._controls_container.setVisible(False)
             self._close_prompt_btn.setVisible(True)
             self.set_expanded(False)
+        self._stack.updateGeometry()
+
+    def set_sync_target(self, filename: str, is_loaded: bool) -> None:
+        """Show Sync and Edit JSON actions when a context or template file path is tracked."""
+        has_target = bool(filename)
+        self._open_json_btn.setVisible(has_target)
+        self._sync_btn.setVisible(has_target)
+        if has_target and not is_loaded and not self._has_context:
+            self._drop_hint_label.setText(UiStrings.template_sync_hint(filename))
+            self._drop_subhint_label.setVisible(False)
+            self.set_expanded(True)
         self._stack.updateGeometry()
 
     def show_inline_error(self, message: str) -> None:

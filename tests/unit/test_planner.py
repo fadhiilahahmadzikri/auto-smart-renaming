@@ -8,12 +8,14 @@ from autosmartrename.core.enums import (
     ContextMode,
     IssueCode,
     MissingContextPolicy,
+    OrderBy,
     PlanStatus,
 )
 from autosmartrename.core.models import (
     ContextData,
     ContextOptions,
     CounterOptions,
+    FileEntry,
     FilenameRules,
     RenameOptions,
 )
@@ -108,3 +110,47 @@ def test_planner_is_deterministic_and_idempotent(windows_rules: FilenameRules) -
     p1 = plan(files, opts, None, existing, windows_rules)
     p2 = plan(files, opts, None, existing, windows_rules)
     assert p1 == p2
+
+
+def test_manual_override_resolves_batch_conflict_and_validates_os_rules(
+    windows_rules: FilenameRules,
+) -> None:
+    d = Path("C:/media")
+    a = FileEntry(path=d / "a.png", mtime_ns=20)
+    b = FileEntry(path=d / "b.png", mtime_ns=10, manual_name="fixed_b.png")
+    existing = {d: frozenset({"a.png", "b.png", "taken.png"})}
+    opts = RenameOptions(prefix="same", keep_original_stem=False, order_by=OrderBy.MTIME)
+
+    resolved = plan([a, b], opts, None, existing, windows_rules)
+    by_src = {item.source.name: item for item in resolved.items}
+    assert by_src["a.png"].status == PlanStatus.OK
+    assert by_src["a.png"].is_manual is False
+    assert by_src["b.png"].target == d / "fixed_b.png"
+    assert by_src["b.png"].status == PlanStatus.OK
+    assert by_src["b.png"].is_manual is True
+    assert resolved.is_applicable
+
+    invalid_cases = ("bad:name.png", "../evil.png", "CON.png", "trailing.", "   ")
+    for bad in invalid_cases:
+        bad_plan = plan(
+            [a, FileEntry(path=d / "b.png", manual_name=bad)],
+            opts,
+            None,
+            existing,
+            windows_rules,
+        )
+        bad_item = next(i for i in bad_plan.items if i.source.name == "b.png")
+        assert bad_item.status == PlanStatus.INVALID
+        assert bad_item.target is None
+        assert not bad_plan.is_applicable
+
+    disk_conflict = plan(
+        [a, FileEntry(path=d / "b.png", manual_name="taken.png")],
+        opts,
+        None,
+        existing,
+        windows_rules,
+    )
+    taken_item = next(i for i in disk_conflict.items if i.source.name == "b.png")
+    assert taken_item.status == PlanStatus.CONFLICT
+    assert not disk_conflict.is_applicable

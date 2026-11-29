@@ -45,7 +45,8 @@ Created by **Fadhiilah Ahmad Zikri**
 
 ### Progressive Controls & JSON Semantic Mapping
 - **Clean Rule Bar:** Configure prefix, suffix, increment/decrement counters with vector `-` / `+` numeric steppers (`Start`, `Step`, `Width`), and conditional `Counter position` (`After stem` / `Before stem`) that automatically hides when `Keep original stem` is unchecked.
-- **JSON Context Drop Zone (Optional):** Drop a positional JSON array or per-filename keyed map (`docs/context.schema.json`), or click **Generate template** to scaffold a keyed JSON file and open it directly in VS Code, Zed, or Notepad.
+- **Direct Inline Conflict Editing:** Double-click, press `F2`, right-click, or click the inline pencil icon on any **New name** cell to resolve conflicts directly in the preview table with live Windows filename/conflict re-validation and one-click **Reset edits**.
+- **JSON Context Drop Zone & Instant Sync:** Drop a positional JSON array or keyed map (`docs/context.schema.json`), or click **Generate template** to open in VS Code, Zed, or Notepad — then edit and save (`Ctrl+S`) for automatic background **Sync** (or click **Sync** / press `F5`) without re-dropping the file.
 - **Separate Options & Auto-Updater Window:** Manage sort order, separator, case style, extension handling (`Last` / `All`), TOML presets, and GitHub release checks without cluttering the primary workspace.
 
 <details>
@@ -77,7 +78,7 @@ Prefer inspecting the binary first? Download `AutoSmartRenaming-Setup-<version>.
 
 ```powershell
 # Optional: verify installer integrity before running
-Get-FileHash .\AutoSmartRenaming-Setup-0.2.0.exe -Algorithm SHA256
+Get-FileHash .\AutoSmartRenaming-Setup-0.3.0.exe -Algorithm SHA256
 ```
 
 - Installs per-user under `%LOCALAPPDATA%\Programs\Auto Smart Renaming` (no administrator elevation required).

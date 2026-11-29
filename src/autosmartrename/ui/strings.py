@@ -12,16 +12,21 @@ from autosmartrename.core.enums import (
     CounterPosition,
     Direction,
     ExtensionMode,
-    IssueCode,
     MissingContextPolicy,
     OrderBy,
     PlanStatus,
     SlugStyle,
 )
-from autosmartrename.errors import AsrError, ConfigError, ErrorCode
+from autosmartrename.ui._error_messages import (
+    format_config_warning_message,
+    format_error_message,
+    format_issue_message,
+    format_warning_message,
+)
 
 if TYPE_CHECKING:
     from autosmartrename.core.models import Issue, PlanWarning
+    from autosmartrename.errors import AsrError
 
 
 def _tr(text: str) -> str:
@@ -245,6 +250,54 @@ class UiStrings:
         return _tr("Clear")
 
     @staticmethod
+    def sync_context_button() -> str:
+        return _tr("Sync")
+
+    @staticmethod
+    def sync_context_tooltip() -> str:
+        return _tr("Reload the active JSON file from disk (F5)")
+
+    @staticmethod
+    def open_json_button() -> str:
+        return _tr("Edit JSON")
+
+    @staticmethod
+    def open_json_tooltip() -> str:
+        return _tr("Open active JSON file in external editor")
+
+    @staticmethod
+    def template_sync_hint(filename: str) -> str:
+        return f"{filename} — " + _tr("edit and save in your editor, auto-syncs or click Sync")
+
+    @staticmethod
+    def context_synced_toast(filename: str) -> str:
+        return _tr("Synced") + f" {filename}."
+
+    @staticmethod
+    def context_nothing_to_sync() -> str:
+        return _tr("No active JSON context file to sync.")
+
+    @staticmethod
+    def manual_edit_tooltip() -> str:
+        return _tr("Manually edited (double-click, click pencil, or clear to revert)")
+
+    @staticmethod
+    def editable_cell_tooltip() -> str:
+        return _tr("Double-click or click pencil to edit filename directly")
+
+    @staticmethod
+    def edit_name_action() -> str:
+        return _tr("Edit name...")
+
+    @staticmethod
+    def revert_manual_edit_action() -> str:
+        return _tr("Revert to automatic name")
+
+    @staticmethod
+    def reset_manual_edits_button(count: int) -> str:
+        return _tr("Reset edits") + f" ({count})"
+
+    @staticmethod
     def place_context_label() -> str:
         return _tr("Place context")
 
@@ -392,82 +445,16 @@ class UiStrings:
 
     @staticmethod
     def format_issue(issue: Issue) -> str:
-        mapping = {
-            IssueCode.ILLEGAL_CHARACTERS: _tr("Illegal characters"),
-            IssueCode.CONTROL_CHARACTERS: _tr("Control characters"),
-            IssueCode.TRAILING_DOT_OR_SPACE: _tr("Ends with dot or space"),
-            IssueCode.RESERVED_NAME: _tr("Reserved Windows device name"),
-            IssueCode.PATH_TOO_LONG: _tr("Path exceeds max length"),
-            IssueCode.EMPTY_FILENAME: _tr("Resulting filename is empty"),
-            IssueCode.NEGATIVE_COUNTER: _tr("Counter becomes negative"),
-            IssueCode.INVALID_COUNTER_STEP: _tr("Counter step must be positive"),
-            IssueCode.DUPLICATE_TARGET: _tr("Duplicate target in batch"),
-            IssueCode.TARGET_ALREADY_EXISTS: _tr("Target already exists on disk"),
-            IssueCode.MISSING_CONTEXT: _tr("No context entry for file"),
-            IssueCode.AMBIGUOUS_CONTEXT_KEY: _tr("Ambiguous context key"),
-            IssueCode.CONTEXT_LENGTH_MISMATCH: _tr("Context entry count mismatch"),
-        }
-        label = mapping[issue.code]
-        return f"{label}: {issue.detail}" if issue.detail else label
+        return format_issue_message(issue)
 
     @staticmethod
     def format_warning(warning: PlanWarning) -> str:
-        if warning.code == IssueCode.CONTEXT_LENGTH_MISMATCH and ":" in warning.detail:
-            entries_n, files_n = warning.detail.split(":", 1)
-            return _tr(f"Positional context has {entries_n} entries for {files_n} files.")
-        return warning.code.value
+        return format_warning_message(warning)
 
     @staticmethod
     def format_error(exc: AsrError) -> str:
-        code = exc.code
-        details = exc.details
-        if code == ErrorCode.CONTEXT_INVALID_JSON:
-            return _tr(
-                f"Invalid JSON at line {details.get('line', '?')}, "
-                f"column {details.get('column', '?')}: {details.get('reason', '')}"
-            )
-        if code == ErrorCode.CONTEXT_UNSUPPORTED_VERSION:
-            return _tr(
-                f"Unsupported context version '{details.get('version', '?')}'. Expected version 1."
-            )
-        if code == ErrorCode.CONTEXT_INVALID_SCHEMA:
-            return _tr(f"Invalid context schema: {details.get('reason', '')}")
-        if code == ErrorCode.EXECUTION_RENAME_FAILED:
-            return _tr(
-                f"Rename failed and batch was rolled back ({details.get('source', '')}: "
-                f"{details.get('reason', '')})."
-            )
-        simple_messages = {
-            ErrorCode.CONTEXT_FILE_NOT_FOUND: _tr("Context file could not be found."),
-            ErrorCode.CONTEXT_READ_FAILED: _tr("Could not read context file."),
-            ErrorCode.CONTEXT_TEMPLATE_WRITE_FAILED: _tr("Could not write context template."),
-            ErrorCode.PLAN_EMPTY: _tr("No files will change."),
-            ErrorCode.PLAN_NOT_APPLICABLE: _tr("Resolve conflicts or invalid rows first."),
-            ErrorCode.PLAN_ALREADY_APPLIED: _tr("This rename batch was already applied."),
-            ErrorCode.UNDO_NOTHING_AVAILABLE: _tr("No completed batch available to undo."),
-            ErrorCode.UNDO_TARGET_MISSING: _tr(
-                f"Cannot undo: file missing at {details.get('path', '')}"
-            ),
-            ErrorCode.UNDO_SOURCE_OCCUPIED: _tr(
-                f"Cannot undo: original name occupied at {details.get('path', '')}"
-            ),
-            ErrorCode.CONFIG_INVALID_TOML: _tr(
-                "User settings TOML is invalid; using packaged defaults."
-            ),
-            ErrorCode.CONFIG_VALIDATION_FAILED: _tr(
-                "User settings failed validation; using packaged defaults."
-            ),
-            ErrorCode.CONFIG_SAVE_FAILED: _tr("Could not save user settings."),
-            ErrorCode.UPDATE_CHECK_FAILED: _tr("Could not check GitHub Releases for updates."),
-            ErrorCode.UPDATE_INSTALL_FAILED: _tr(
-                f"Failed to prepare update installer: {details.get('reason', str(exc))}"
-            ),
-        }
-        return simple_messages.get(code, str(exc))
+        return format_error_message(exc)
 
     @staticmethod
     def format_config_warning(code_value: str) -> str:
-        try:
-            return UiStrings.format_error(ConfigError(ErrorCode(code_value)))
-        except ValueError:
-            return code_value
+        return format_config_warning_message(code_value)

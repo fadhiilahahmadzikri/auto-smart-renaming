@@ -146,6 +146,14 @@ def build_stylesheet(tokens: ThemeTokens) -> str:
     QLineEdit:focus, QSpinBox:focus, QComboBox:focus {{
         border-color: {tokens.accent};
     }}
+    QLineEdit#inlineRenameEditor {{
+        background-color: {tokens.surface};
+        color: {tokens.text_primary};
+        border: 1.5px solid {tokens.accent};
+        border-radius: 4px;
+        padding: 1px 6px;
+        min-height: 16px;
+    }}
     QRadioButton {{
         spacing: 6px;
     }}

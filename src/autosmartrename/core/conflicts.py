@@ -63,6 +63,7 @@ def resolve_conflicts(
                 status=new_status,
                 issues=tuple(conflict_issues),
                 context_used=item.context_used,
+                is_manual=item.is_manual,
             )
         )
     return tuple(resolved)

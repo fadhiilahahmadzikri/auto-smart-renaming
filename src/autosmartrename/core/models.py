@@ -47,6 +47,7 @@ class FileEntry:
     path: Path
     mtime_ns: int = 0
     ctime_ns: int = 0
+    manual_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,6 +185,7 @@ class RenamePlanItem:
     status: PlanStatus
     issues: tuple[Issue, ...] = ()
     context_used: str | None = None
+    is_manual: bool = False
 
     @property
     def will_rename(self) -> bool:

@@ -29,6 +29,7 @@ from autosmartrename.services.undo_service import UndoService
 from autosmartrename.services.update_service import UpdateService
 from autosmartrename.ui.main_window import MainWindow
 from autosmartrename.ui.presenter import PresenterServices, RenamePresenter
+from autosmartrename.ui.preview_model import COL_NEW_NAME, COL_ORIGINAL, COL_STATE
 from autosmartrename.ui.strings import UiStrings
 from autosmartrename.ui.theme import DARK_TOKENS, LIGHT_TOKENS, resolve_tokens
 
@@ -341,3 +342,118 @@ def test_ui_steppers_conditional_counter_position_author_and_updates(
     with qtbot.waitSignal(window._presenter.installer_launched, timeout=3000):
         qtbot.mouseClick(window._toast._action_btn, Qt.MouseButton.LeftButton)
     assert len(fake_client.launched) == 1
+
+
+def test_ui_inline_table_editing_resolves_conflicts_and_reverts(
+    qtbot: QtBot,
+    tmp_path: Path,
+) -> None:
+    f1 = tmp_path / "one.png"
+    f2 = tmp_path / "two.png"
+    f1.write_text("1", encoding="utf-8")
+    f2.write_text("2", encoding="utf-8")
+
+    window = _build_window(tmp_path, [f1, f2])
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+
+    # Create duplicate conflict on both rows -> Rename disabled.
+    window._advanced_dialog._keep_stem_check.setChecked(False)
+    window._rules_panel._prefix_edit.setText("dup")
+    assert window._preview_model.index(0, COL_STATE).data() == "Conflict"
+    assert window._preview_model.index(1, COL_STATE).data() == "Conflict"
+    assert not window._rename_btn.isEnabled()
+
+    # Only New name column is editable.
+    assert not (window._preview_model.index(0, COL_ORIGINAL).flags() & Qt.ItemFlag.ItemIsEditable)
+    row1_new = window._preview_model.index(1, COL_NEW_NAME)
+    assert bool(row1_new.flags() & Qt.ItemFlag.ItemIsEditable)
+    assert not (window._preview_model.index(1, COL_STATE).flags() & Qt.ItemFlag.ItemIsEditable)
+
+    # Inline edit fixes conflict -> both rows become OK and Reset edits appears.
+    assert row1_new.data(Qt.ItemDataRole.EditRole) == "dup.png"
+    assert window._preview_model.setData(row1_new, "dup_second.png", Qt.ItemDataRole.EditRole)
+    assert window._preview_model.index(0, COL_STATE).data() == "OK"
+    assert window._preview_model.index(1, COL_STATE).data() == "OK"
+    assert window._preview_model.index(1, COL_NEW_NAME).data() == "dup_second.png"
+    assert window._preview_model.index(1, COL_NEW_NAME).data(Qt.ItemDataRole.FontRole) is not None
+    assert window._rename_btn.isEnabled()
+    assert not window._preview_section._reset_edits_btn.isHidden()
+
+    # Clicking Reset edits restores automatic naming (and conflict returns).
+    qtbot.mouseClick(window._preview_section._reset_edits_btn, Qt.MouseButton.LeftButton)
+    assert window._preview_section._reset_edits_btn.isHidden()
+    assert window._preview_model.index(1, COL_STATE).data() == "Conflict"
+
+    # Re-apply manual fix and execute rename on disk cleanly.
+    assert window._preview_model.setData(row1_new, "dup_custom.png", Qt.ItemDataRole.EditRole)
+    qtbot.mouseClick(window._rename_btn, Qt.MouseButton.LeftButton)
+    assert (tmp_path / "dup.png").exists()
+    assert (tmp_path / "dup_custom.png").exists()
+    assert window._preview_section._reset_edits_btn.isHidden()
+
+
+def test_ui_json_context_sync_recovers_errors_and_watches_saves(
+    qtbot: QtBot,
+    tmp_path: Path,
+) -> None:
+    import json
+
+    f1 = tmp_path / "dup.png"
+    f2 = tmp_path / "dup_custom.png"
+    f1.write_text("1", encoding="utf-8")
+    f2.write_text("2", encoding="utf-8")
+
+    fake_editor = _FakeEditorOpener("VS Code")
+    window = _build_window(tmp_path, [f1, f2], editor=fake_editor)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+
+    ctx_path = tmp_path / "context.json"
+    ctx_path.write_text(
+        json.dumps(
+            {"version": 1, "mode": "keyed", "entries": {"dup.png": "alpha", "dup_custom.png": "b"}}
+        ),
+        encoding="utf-8",
+    )
+    window._presenter.load_context_file(ctx_path)
+    assert not window._context_panel._sync_btn.isHidden()
+    assert not window._context_panel._open_json_btn.isHidden()
+    assert window._preview_model.index(0, COL_NEW_NAME).data() == "dup_alpha.png"
+
+    qtbot.mouseClick(window._context_panel._open_json_btn, Qt.MouseButton.LeftButton)
+    assert ctx_path in fake_editor.opened
+
+    # Break JSON -> click Sync -> error inline displayed, Sync stays available.
+    ctx_path.write_text("{invalid json", encoding="utf-8")
+    qtbot.mouseClick(window._context_panel._sync_btn, Qt.MouseButton.LeftButton)
+    assert not window._context_panel._status_label.isHidden()
+    assert not window._context_panel._sync_btn.isHidden()
+
+    # Repair JSON on disk -> QFileSystemWatcher OR Sync button reloads without re-drop.
+    repaired = json.dumps(
+        {"version": 1, "mode": "keyed", "entries": {"dup.png": "gamma", "dup_custom.png": "delta"}}
+    )
+    ctx_path.write_text(repaired, encoding="utf-8")
+    qtbot.mouseClick(window._context_panel._sync_btn, Qt.MouseButton.LeftButton)
+    assert window._context_panel._status_label.isHidden()
+    assert window._preview_model.index(0, COL_NEW_NAME).data() == "dup_gamma.png"
+
+    # Generate template -> enables Sync & Edit JSON on context panel cleanly.
+    window._presenter.clear_context()
+    assert window._context_panel._sync_btn.isHidden()
+    tpl_path = tmp_path / "template_sync.json"
+    window._presenter.generate_context_template(tpl_path)
+    assert not window._context_panel._sync_btn.isHidden()
+    assert tpl_path.name in window._context_panel._drop_hint_label.text()
+
+    # Filling template and triggering watched file sync automatically updates preview.
+    tpl_path.write_text(
+        json.dumps({"version": 1, "mode": "keyed", "entries": {"dup.png": "watched"}}),
+        encoding="utf-8",
+    )
+    with qtbot.waitSignal(window._presenter.context_updated, timeout=3000):
+        window._presenter._context_sync._watcher._emit_if_ready()
+    assert window._preview_model.index(0, COL_NEW_NAME).data() == "dup_watched.png"

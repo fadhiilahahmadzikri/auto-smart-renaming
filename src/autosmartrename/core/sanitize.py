@@ -86,3 +86,26 @@ def validate_target_path(
     issues.extend(_check_character_rules(name, rules))
     issues.extend(_check_reserved_and_length(name, target, rules))
     return tuple(issues)
+
+
+def validate_filename_in_directory(
+    directory: Path,
+    raw_name: str,
+    composed_stem: str,
+    rules: FilenameRules,
+) -> tuple[Path | None, tuple[Issue, ...]]:
+    """Validate a user-supplied filename string before joining it onto a parent directory."""
+    issues: list[Issue] = []
+    issues.extend(_check_empty_and_trailing(raw_name, composed_stem))
+    issues.extend(_check_character_rules(raw_name, rules))
+    has_path_sep = "/" in raw_name or "\\" in raw_name
+    if has_path_sep and not issues:
+        issues.append(Issue(code=IssueCode.ILLEGAL_CHARACTERS, detail="/\\"))
+    if has_path_sep:
+        return (None, tuple(issues))
+
+    candidate = directory / raw_name
+    issues.extend(_check_reserved_and_length(raw_name, candidate, rules))
+    if issues:
+        return (None, tuple(issues))
+    return (candidate, ())

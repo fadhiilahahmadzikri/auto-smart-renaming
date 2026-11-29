@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+- Added direct inline table editing on **New name** cells via clickable pencil icon (`PreviewEditDelegate`), double-click, `F2`, or right-click menu with real-time validation & conflict re-check
+- Added per-file `manual_name` override domain support in `core/planner.py` & `RenameService.build_plan`, plus **Revert to automatic name** and **Reset edits** actions
+- Added JSON context **Sync** (`F5`), **Edit JSON** button, and debounced `QFileSystemWatcher` auto-sync (`ContextSyncController`) across template creation, saves, and JSON error recovery
+
 ## 0.2.0
 - Added `NumberStepper` with crisp vector `-` / `+` buttons for counter `Start`, `Step`, and `Width`
 - Conditionally hide `Counter position` whenever `Keep original stem` is unchecked
